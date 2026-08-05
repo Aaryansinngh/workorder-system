@@ -6,7 +6,8 @@ Built against the project SRS — see `Section 4` for the module list and `Appen
 ## Status
 - [x] Project scaffold, Prisma schema (all 6 entities + audit log)
 - [x] Auth module: register (admin-only), login, JWT, role middleware (REQ-AUTH-1–7)
-- [ ] Work Order module
+- [x] Work Order module: create (auto-generates Job Card), update, list/filter, rule-based priority score, real-time push, audit trail (REQ-WO-1–7, REQ-AI-P-1)
+- [x] Equipment (supporting endpoint, needed before creating work orders)
 - [ ] Job Card module
 - [ ] Material Request module
 - [ ] Inventory module
@@ -48,6 +49,24 @@ npm run dev                 # starts on http://localhost:5173
 ```
 
 Log in at `http://localhost:5173/login` with the admin account you bootstrapped.
+
+### Trying the Work Order API
+With the Admin token from `/api/auth/login`, register a Supervisor and a Worker via
+`POST /api/auth/register`, then as the Supervisor:
+```bash
+# 1. Register equipment (Supervisor/Admin only)
+curl -X POST http://localhost:4000/api/equipment \
+  -H "Authorization: Bearer <supervisor_token>" -H "Content-Type: application/json" \
+  -d '{"name":"Pump A-12","location":"Building 3"}'
+
+# 2. Create a work order (auto-generates its Job Card)
+curl -X POST http://localhost:4000/api/work-orders \
+  -H "Authorization: Bearer <supervisor_token>" -H "Content-Type: application/json" \
+  -d '{"equipmentId":"<equipment_id>","assignedToId":"<worker_id>","taskDescription":"Replace seal","priority":"HIGH","deadline":"2026-08-10T12:00:00Z"}'
+
+# 3. List work orders (Workers see only their own; other roles see all)
+curl http://localhost:4000/api/work-orders -H "Authorization: Bearer <token>"
+```
 
 ## Deployment
 

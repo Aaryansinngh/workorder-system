@@ -5,6 +5,8 @@ const http = require("http");
 const { Server } = require("socket.io");
 
 const authRoutes = require("./routes/auth");
+const workOrderRoutes = require("./routes/workOrders");
+const equipmentRoutes = require("./routes/equipment");
 
 const app = express();
 const server = http.createServer(app);
@@ -23,8 +25,9 @@ app.use(express.json());
 app.get("/health", (req, res) => res.json({ status: "ok" }));
 
 app.use("/api/auth", authRoutes);
+app.use("/api/work-orders", workOrderRoutes);
+app.use("/api/equipment", equipmentRoutes);
 // Next modules mount here as they're built:
-// app.use("/api/work-orders", workOrderRoutes);
 // app.use("/api/job-cards", jobCardRoutes);
 // app.use("/api/material-requests", materialRequestRoutes);
 // app.use("/api/inventory", inventoryRoutes);
