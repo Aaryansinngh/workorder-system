@@ -1,0 +1,151 @@
+// Prisma schema — matches the ER model in the SRS (Appendix B, Figure 2)
+// Entities: User, Equipment, WorkOrder, JobCard, MaterialRequest, InventoryItem
+// Plus AuditLog to satisfy REQ-AUTH-6, REQ-WO-7, and Section 5.2 (Safety Requirements)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  SUPERVISOR
+  WORKER
+  INVENTORY_MANAGER
+}
+
+enum WorkOrderStatus {
+  CREATED
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  APPROVED
+  CLOSED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum MaterialRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ISSUED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  assignedWorkOrders WorkOrder[] @relation("AssignedWorker")
+  createdWorkOrders  WorkOrder[] @relation("CreatedBy")
+  auditLogs          AuditLog[]
+
+  @@map("users")
+}
+
+model Equipment {
+  id                String      @id @default(uuid())
+  name              String
+  location          String?
+  maintenanceHistory String?
+  createdAt         DateTime    @default(now())
+
+  workOrders WorkOrder[]
+
+  @@map("equipment")
+}
+
+model WorkOrder {
+  id             String          @id @default(uuid())
+  equipmentId    String
+  equipment      Equipment       @relation(fields: [equipmentId], references: [id])
+  assignedToId   String
+  assignedTo     User            @relation("AssignedWorker", fields: [assignedToId], references: [id])
+  createdById    String
+  createdBy      User            @relation("CreatedBy", fields: [createdById], references: [id])
+  taskDescription String
+  priority       Priority        @default(MEDIUM)
+  priorityScore  Float?          // REQ-AI-P-1: rule-based priority score
+  status         WorkOrderStatus @default(CREATED)
+  deadline       DateTime
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  closedAt       DateTime?
+
+  jobCard   JobCard?
+  auditLogs AuditLog[]
+
+  @@map("work_orders")
+}
+
+model JobCard {
+  id                String    @id @default(uuid())
+  workOrderId       String    @unique
+  workOrder         WorkOrder @relation(fields: [workOrderId], references: [id])
+  completionPercent Int       @default(0)
+  remarks           String?
+  evidencePhotoUrl  String?
+  submittedForApproval Boolean @default(false)
+  approved          Boolean?  // null = pending, true = approved, false = rejected
+  rejectionReason   String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  materialRequests MaterialRequest[]
+
+  @@map("job_cards")
+}
+
+model InventoryItem {
+  id            String   @id @default(uuid())
+  name          String
+  unit          String
+  stockQty      Int      @default(0)
+  reorderLevel  Int      @default(10)
+  createdAt     DateTime @default(now())
+
+  materialRequests MaterialRequest[]
+
+  @@map("inventory_items")
+}
+
+model MaterialRequest {
+  id              String                 @id @default(uuid())
+  jobCardId       String
+  jobCard         JobCard                @relation(fields: [jobCardId], references: [id])
+  inventoryItemId String
+  inventoryItem   InventoryItem          @relation(fields: [inventoryItemId], references: [id])
+  quantity        Int
+  status          MaterialRequestStatus  @default(PENDING)
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  @@map("material_requests")
+}
+
+// Satisfies REQ-AUTH-6, REQ-WO-7 and the immutable audit trail requirement (Section 5.2)
+model AuditLog {
+  id          String     @id @default(uuid())
+  userId      String?
+  user        User?      @relation(fields: [userId], references: [id])
+  workOrderId String?
+  workOrder   WorkOrder? @relation(fields: [workOrderId], references: [id])
+  action      String
+  details     String?
+  createdAt   DateTime   @default(now())
+
+  @@map("audit_logs")
+}
